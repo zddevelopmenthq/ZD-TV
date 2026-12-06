@@ -1,5 +1,5 @@
-ZayDaDev TV | Booster Exclusive
-By ZayDaDev Development
+ZayDaDev TV | Custom Booster Exclusive Script
+By ZD Development
 
 REQUIREMENTS: OneSync, ox_lib and ox_target.
 1. Extract ZayDaDev-TV into resources. Remove the old TV resource.
