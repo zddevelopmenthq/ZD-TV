@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080808}
+#screen,#screen iframe,#screen video,#screen audio{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
+#status{pointer-events:none;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:white;font:32px Arial,sans-serif;text-align:center;background:#080808}
+</style></head><body><div id="screen"></div><div id="status">ZayDaDev TV<br>Loading video...</div><script>
+const p=new URLSearchParams(location.search),kind=p.get('kind'),value=p.get('value');
+const status=document.getElementById('status'),screen=document.getElementById('screen');
+let volume=clamp(p.get('volume')), target=Number(p.get('start'))||0, revision=Number(p.get('seekRevision'))||0, applied=null, player=null, ready=false;
+function clamp(v){return Math.max(0,Math.min(1,Number(v)||0))}
+function fail(msg){status.textContent=msg;status.style.display='flex'}
+function apply(){if(!player||!ready)return;try{
+ if(kind==='youtube'){
+  player.setVolume(Math.round(volume*100)); if(volume>0)player.unMute();else player.mute();
+  if(applied!==revision){player.seekTo(target,true);applied=revision;}
+ }else{
+  player.volume=volume;player.muted=volume===0;
+  if(applied!==revision&&player.readyState>=1){const d=player.duration;player.currentTime=Number.isFinite(d)&&d>0?Math.min(target,Math.max(0,d-0.1)):target;applied=revision;}
+ }
+}catch(e){console.warn('TV playback update',e)}}
+window.addEventListener('message',e=>{const d=e.data;if(!d||d.action!=='state')return;volume=clamp(d.value);target=Math.max(0,Number(d.position)||0);revision=Number(d.seekRevision)||0;apply()});
+if((kind==='mp4'||kind==='mp3')&&/^https?:\/\//i.test(value||'')){
+ player=document.createElement(kind==='mp4'?'video':'audio');player.src=value;player.autoplay=true;player.loop=true;player.playsInline=true;player.preload='auto';player.volume=volume;player.muted=volume===0;screen.appendChild(player);
+ player.addEventListener('loadedmetadata',()=>{ready=true;apply()});
+ player.addEventListener('playing',()=>{ready=true;apply();if(kind==='mp4')status.style.display='none';else status.textContent='ZayDaDev RADIO — MP3 playing'});
+ player.addEventListener('error',()=>fail('Media cannot be played. Check the URL.'));
+ let attempts=0;function retry(){if(!player.paused||player.error)return;player.play().catch(()=>{if(++attempts<10){player.muted=true;player.play().catch(()=>{});setTimeout(retry,1000)}else fail('Autoplay blocked by browser')})}retry();
+}else if(kind==='youtube'&&/^[a-zA-Z0-9_-]{11}$/.test(value||'')){
+ window.onYouTubeIframeAPIReady=()=>{const mount=document.createElement('div');mount.id='yt-player';screen.appendChild(mount);player=new YT.Player('yt-player',{width:1280,height:720,videoId:value,playerVars:{autoplay:1,controls:0,playsinline:1,rel:0,origin:location.origin,start:Math.floor(target)},events:{onReady:e=>{ready=true;apply();e.target.playVideo()},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){status.style.display='none';apply()}},onError:()=>fail('YouTube video unavailable or embedding disabled')}})};
+ const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.onerror=()=>fail('YouTube player could not load');document.head.appendChild(script);
+}else fail('Unsupported media URL');
+setTimeout(()=>{if(kind==='youtube'&&!ready)fail('YouTube player timed out. Try a direct MP4 URL.')},20000);
+// Report actual player metadata to the resource, not to other clients.
+setInterval(()=>{if(!ready||!player)return;try{const duration=kind==='youtube'?player.getDuration():player.duration;const current=kind==='youtube'?player.getCurrentTime():player.currentTime;if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(current))return;const resource=location.hostname.replace(/^cfx-nui-/, '');fetch(`https://${resource}/mediaProgress`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:Number(p.get('revision')),duration,current})}).catch(()=>{});}catch(e){}},1000);
+</script></body></html>
