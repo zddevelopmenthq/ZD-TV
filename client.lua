@@ -1,4 +1,4 @@
--- ZayDaDev Development | Booster Exclusive
+-- ZD Development | Custom Booster Exclusive Script
 local tvs, screens = {}, {}
 local syncTime, syncTick = 0, 0
 local function position(data)
