@@ -1,4 +1,4 @@
-[![ZD-TV Banner](banner.png)](https://discord.gg/3QkmWJbVJv)
+![ZD-TV Banner](./banner.png)
 
 <div align="center">
 
